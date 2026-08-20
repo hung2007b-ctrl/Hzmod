@@ -1,0 +1,997 @@
+--[[
+    HzMod - MenuUI.lua
+    ------------------------------------------------------------
+    LocalScript giao diện + Chạy nhảy cho Roblox Studio.
+    - Giữ nguyên menu gốc.
+    - Thêm Tăng tốc và Nhảy cao.
+    - 5 mục bên trái, chức năng con bên phải.
+    - Có resize, Fix Lag, tuyết rơi, nút trái tim.
+------------------------------------------------------------]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+------------------------------------------------------------
+-- Kích thước menu
+------------------------------------------------------------
+
+local SIZE_NORMAL = UDim2.new(0, 420, 0, 340)
+local SIZE_SMALL  = UDim2.new(0, 280, 0, 230)
+local POS_NORMAL  = UDim2.new(0.5, -210, 0.5, -170)
+local POS_SMALL   = UDim2.new(0.5, -140, 0.5, -115)
+
+------------------------------------------------------------
+-- ScreenGui
+------------------------------------------------------------
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "HzMod"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = playerGui
+
+------------------------------------------------------------
+-- Khung menu chính
+------------------------------------------------------------
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = SIZE_NORMAL
+mainFrame.Position = POS_NORMAL
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 16)
+mainCorner.Parent = mainFrame
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 3
+stroke.Parent = mainFrame
+
+local strokeGradient = Instance.new("UIGradient")
+strokeGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 128)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 200, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 128)),
+})
+strokeGradient.Parent = stroke
+
+local bgGradient = Instance.new("UIGradient")
+bgGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 15, 60)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(15, 40, 70)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 15, 45)),
+})
+bgGradient.Rotation = 0
+bgGradient.Parent = mainFrame
+
+------------------------------------------------------------
+-- Tuyết rơi
+------------------------------------------------------------
+
+local snowLayer = Instance.new("Frame")
+snowLayer.Name = "SnowLayer"
+snowLayer.Size = UDim2.new(1, 0, 1, 0)
+snowLayer.BackgroundTransparency = 1
+snowLayer.ZIndex = 1
+snowLayer.ClipsDescendants = true
+snowLayer.Parent = mainFrame
+
+local SNOWFLAKE_COUNT = 18
+
+local function spawnSnowflake()
+
+    local flake = Instance.new("TextLabel")
+
+    flake.Text = "❄"
+    flake.Font = Enum.Font.GothamBold
+    flake.TextColor3 = Color3.fromRGB(255, 255, 255)
+    flake.TextTransparency = math.random(10, 60) / 100
+    flake.TextSize = math.random(10, 20)
+    flake.BackgroundTransparency = 1
+    flake.ZIndex = 1
+    flake.Size = UDim2.new(0, 24, 0, 24)
+
+    local startX = math.random(0, 100) / 100
+
+    flake.Position = UDim2.new(startX, 0, 0, -20)
+    flake.Parent = snowLayer
+
+    task.spawn(function()
+
+        while flake.Parent do
+
+            local fallTime = math.random(35, 70) / 10
+            local driftX = math.random(-15, 15) / 100
+
+            local goalPos = UDim2.new(
+                math.clamp(startX + driftX, 0, 1),
+                0,
+                1,
+                20
+            )
+
+            local tween = TweenService:Create(
+                flake,
+                TweenInfo.new(fallTime, Enum.EasingStyle.Linear),
+                {Position = goalPos}
+            )
+
+            tween:Play()
+            tween.Completed:Wait()
+
+            startX = math.random(0, 100) / 100
+
+            flake.Position = UDim2.new(startX, 0, 0, -20)
+            flake.TextTransparency = math.random(10, 60) / 100
+            flake.TextSize = math.random(10, 20)
+
+        end
+    end)
+end
+
+for i = 1, SNOWFLAKE_COUNT do
+    task.wait(0.05)
+    spawnSnowflake()
+end
+
+------------------------------------------------------------
+-- Thanh tiêu đề
+------------------------------------------------------------
+
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 50)
+titleBar.BackgroundTransparency = 1
+titleBar.ZIndex = 2
+titleBar.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Text = "HzMod"
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 22
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Size = UDim2.new(1, -140, 1, 0)
+titleLabel.Position = UDim2.new(0, 20, 0, 0)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 2
+titleLabel.Parent = titleBar
+
+------------------------------------------------------------
+-- Fix Lag button
+------------------------------------------------------------
+
+local fixLagButton = Instance.new("TextButton")
+fixLagButton.Name = "FixLagButton"
+fixLagButton.Text = "⚡"
+fixLagButton.Font = Enum.Font.GothamBold
+fixLagButton.TextSize = 18
+fixLagButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+fixLagButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+fixLagButton.BackgroundTransparency = 0.9
+fixLagButton.Size = UDim2.new(0, 36, 0, 36)
+fixLagButton.Position = UDim2.new(1, -134, 0, 8)
+fixLagButton.AutoButtonColor = false
+fixLagButton.ZIndex = 2
+fixLagButton.Parent = titleBar
+
+local fixLagCorner = Instance.new("UICorner")
+fixLagCorner.CornerRadius = UDim.new(1, 0)
+fixLagCorner.Parent = fixLagButton
+
+------------------------------------------------------------
+-- Resize button
+------------------------------------------------------------
+
+local resizeButton = Instance.new("TextButton")
+resizeButton.Name = "ResizeButton"
+resizeButton.Text = "⤡"
+resizeButton.Font = Enum.Font.GothamBold
+resizeButton.TextSize = 18
+resizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+resizeButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+resizeButton.BackgroundTransparency = 0.9
+resizeButton.Size = UDim2.new(0, 36, 0, 36)
+resizeButton.Position = UDim2.new(1, -90, 0, 8)
+resizeButton.AutoButtonColor = false
+resizeButton.ZIndex = 2
+resizeButton.Parent = titleBar
+
+local resizeCorner = Instance.new("UICorner")
+resizeCorner.CornerRadius = UDim.new(1, 0)
+resizeCorner.Parent = resizeButton
+
+------------------------------------------------------------
+-- Close button
+------------------------------------------------------------
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Text = "–"
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 24
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.BackgroundTransparency = 0.9
+closeButton.Size = UDim2.new(0, 36, 0, 36)
+closeButton.Position = UDim2.new(1, -46, 0, 8)
+closeButton.AutoButtonColor = false
+closeButton.ZIndex = 2
+closeButton.Parent = titleBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(1, 0)
+closeCorner.Parent = closeButton
+
+------------------------------------------------------------
+-- 5 mục chính
+------------------------------------------------------------
+
+local categories = {
+
+    {
+        name = "Báo sét",
+        sub = {
+            "Cảnh báo âm thanh",
+            "Cảnh báo hình ảnh",
+            "Ghi log thời gian"
+        }
+    },
+
+    {
+        name = "Thu hạt",
+        sub = {
+            "Loại hạt 1",
+            "Loại hạt 2",
+            "Loại hạt 3",
+            "Bán tự động"
+        }
+    },
+
+    {
+        name = "Thu quả",
+        sub = {
+            "Loại quả 1",
+            "Loại quả 2",
+            "Loại quả 3",
+            "Bán tự động"
+        }
+    },
+
+    -- ĐÃ THÊM TĂNG TỐC + NHẢY CAO
+    {
+        name = "Chạy nhảy",
+        sub = {
+            "Tăng tốc",
+            "Nhảy cao",
+            "Chế độ lượn"
+        }
+    },
+
+    {
+        name = "Lưu bố cục",
+        sub = {
+            "Lưu vị trí hiện tại",
+            "Tải bố cục đã lưu",
+            "Xoá bố cục"
+        }
+    },
+}
+
+------------------------------------------------------------
+-- Cột trái
+------------------------------------------------------------
+
+local leftPanel = Instance.new("ScrollingFrame")
+leftPanel.Name = "LeftPanel"
+leftPanel.Size = UDim2.new(0, 140, 1, -80)
+leftPanel.Position = UDim2.new(0, 16, 0, 60)
+leftPanel.BackgroundTransparency = 1
+leftPanel.BorderSizePixel = 0
+leftPanel.ZIndex = 2
+leftPanel.ScrollBarThickness = 3
+leftPanel.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+leftPanel.ScrollBarImageTransparency = 0.5
+leftPanel.CanvasSize = UDim2.new(0, 0, 0, 0)
+leftPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+leftPanel.Parent = mainFrame
+
+local leftLayout = Instance.new("UIListLayout")
+leftLayout.Padding = UDim.new(0, 10)
+leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
+leftLayout.Parent = leftPanel
+
+------------------------------------------------------------
+-- Divider
+------------------------------------------------------------
+
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.Size = UDim2.new(0, 1, 1, -80)
+divider.Position = UDim2.new(0, 164, 0, 60)
+divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+divider.BackgroundTransparency = 0.85
+divider.BorderSizePixel = 0
+divider.ZIndex = 2
+divider.Parent = mainFrame
+
+------------------------------------------------------------
+-- Cột phải
+------------------------------------------------------------
+
+local rightPanel = Instance.new("Frame")
+rightPanel.Name = "RightPanel"
+rightPanel.Size = UDim2.new(1, -196, 1, -80)
+rightPanel.Position = UDim2.new(0, 180, 0, 60)
+rightPanel.BackgroundTransparency = 1
+rightPanel.ZIndex = 2
+rightPanel.Parent = mainFrame
+
+local rightTitle = Instance.new("TextLabel")
+rightTitle.Name = "RightTitle"
+rightTitle.Text = categories[1].name
+rightTitle.Font = Enum.Font.GothamBold
+rightTitle.TextSize = 16
+rightTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+rightTitle.BackgroundTransparency = 1
+rightTitle.Size = UDim2.new(1, 0, 0, 26)
+rightTitle.TextXAlignment = Enum.TextXAlignment.Left
+rightTitle.ZIndex = 2
+rightTitle.Parent = rightPanel
+
+local rightList = Instance.new("ScrollingFrame")
+rightList.Name = "RightList"
+rightList.Size = UDim2.new(1, 0, 1, -32)
+rightList.Position = UDim2.new(0, 0, 0, 32)
+rightList.BackgroundTransparency = 1
+rightList.BorderSizePixel = 0
+rightList.ZIndex = 2
+rightList.ScrollBarThickness = 4
+rightList.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+rightList.ScrollBarImageTransparency = 0.4
+rightList.CanvasSize = UDim2.new(0, 0, 0, 0)
+rightList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+rightList.Parent = rightPanel
+
+local rightLayout = Instance.new("UIListLayout")
+rightLayout.Padding = UDim.new(0, 8)
+rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rightLayout.Parent = rightList
+
+------------------------------------------------------------
+-- Trạng thái toggle
+------------------------------------------------------------
+
+local subToggleStates = {}
+
+------------------------------------------------------------
+-- Lấy Humanoid
+------------------------------------------------------------
+
+local function getHumanoid()
+
+    local character = player.Character
+
+    if not character then
+        return nil
+    end
+
+    return character:FindFirstChildOfClass("Humanoid")
+end
+
+------------------------------------------------------------
+-- Tạo hàng chức năng
+------------------------------------------------------------
+
+local function createSubRow(label, layoutOrder)
+
+    local row = Instance.new("Frame")
+
+    row.Name = "Sub_" .. label
+    row.LayoutOrder = layoutOrder
+    row.Size = UDim2.new(1, 0, 0, 38)
+    row.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    row.BackgroundTransparency = 0.2
+    row.ZIndex = 2
+    row.Parent = rightList
+
+    local rowCorner = Instance.new("UICorner")
+    rowCorner.CornerRadius = UDim.new(0, 8)
+    rowCorner.Parent = row
+
+    local rowLabel = Instance.new("TextLabel")
+
+    rowLabel.Text = label
+    rowLabel.Font = Enum.Font.Gotham
+    rowLabel.TextSize = 14
+    rowLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+    rowLabel.BackgroundTransparency = 1
+    rowLabel.Size = UDim2.new(1, -56, 1, 0)
+    rowLabel.Position = UDim2.new(0, 12, 0, 0)
+    rowLabel.TextXAlignment = Enum.TextXAlignment.Left
+    rowLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    rowLabel.ZIndex = 2
+    rowLabel.Parent = row
+
+    --------------------------------------------------------
+    -- Switch
+    --------------------------------------------------------
+
+    local switchBg = Instance.new("Frame")
+
+    switchBg.Size = UDim2.new(0, 38, 0, 20)
+    switchBg.Position = UDim2.new(1, -46, 0.5, -10)
+    switchBg.BackgroundColor3 = Color3.fromRGB(70, 70, 85)
+    switchBg.ZIndex = 2
+    switchBg.Parent = row
+
+    local switchCorner = Instance.new("UICorner")
+    switchCorner.CornerRadius = UDim.new(1, 0)
+    switchCorner.Parent = switchBg
+
+    local knob = Instance.new("Frame")
+
+    knob.Size = UDim2.new(0, 16, 0, 16)
+    knob.Position = UDim2.new(0, 2, 0.5, -8)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.ZIndex = 3
+    knob.Parent = switchBg
+
+    local knobCorner = Instance.new("UICorner")
+    knobCorner.CornerRadius = UDim.new(1, 0)
+    knobCorner.Parent = knob
+
+    local key = label
+
+    subToggleStates[key] = false
+
+    --------------------------------------------------------
+    -- Nút click
+    --------------------------------------------------------
+
+    local clickArea = Instance.new("TextButton")
+
+    clickArea.BackgroundTransparency = 1
+    clickArea.Text = ""
+    clickArea.Size = UDim2.new(1, 0, 1, 0)
+    clickArea.ZIndex = 4
+    clickArea.Parent = row
+
+    clickArea.MouseButton1Click:Connect(function()
+
+        subToggleStates[key] = not subToggleStates[key]
+
+        local on = subToggleStates[key]
+
+        local knobGoal
+
+        if on then
+            knobGoal = UDim2.new(0, 20, 0.5, -8)
+        else
+            knobGoal = UDim2.new(0, 2, 0.5, -8)
+        end
+
+        local bgGoal
+
+        if on then
+            bgGoal = Color3.fromRGB(0, 200, 140)
+        else
+            bgGoal = Color3.fromRGB(70, 70, 85)
+        end
+
+        TweenService:Create(
+            knob,
+            TweenInfo.new(0.15, Enum.EasingStyle.Quad),
+            {
+                Position = knobGoal
+            }
+        ):Play()
+
+        TweenService:Create(
+            switchBg,
+            TweenInfo.new(0.15, Enum.EasingStyle.Quad),
+            {
+                BackgroundColor3 = bgGoal
+            }
+        ):Play()
+
+        ----------------------------------------------------
+        -- TĂNG TỐC
+        ----------------------------------------------------
+
+        if label == "Tăng tốc" then
+
+            local humanoid = getHumanoid()
+
+            if humanoid then
+
+                if on then
+                    humanoid.WalkSpeed = 32
+                else
+                    humanoid.WalkSpeed = 16
+                end
+
+            end
+
+        ----------------------------------------------------
+        -- NHẢY CAO
+        ----------------------------------------------------
+
+        elseif label == "Nhảy cao" then
+
+            local humanoid = getHumanoid()
+
+            if humanoid then
+
+                humanoid.UseJumpPower = true
+
+                if on then
+                    humanoid.JumpPower = 80
+                else
+                    humanoid.JumpPower = 50
+                end
+
+            end
+
+        ----------------------------------------------------
+        -- CHẾ ĐỘ LƯỢN
+        ----------------------------------------------------
+
+        elseif label == "Chế độ lượn" then
+
+            -- Placeholder
+
+        end
+
+    end)
+
+    return row
+end
+
+------------------------------------------------------------
+-- Hiển thị category
+------------------------------------------------------------
+
+local function renderCategory(index)
+
+    rightTitle.Text = categories[index].name
+
+    for _, child in ipairs(rightList:GetChildren()) do
+
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+
+    end
+
+    for i, subName in ipairs(categories[index].sub) do
+        createSubRow(subName, i)
+    end
+end
+
+------------------------------------------------------------
+-- Nút 5 mục
+------------------------------------------------------------
+
+local categoryButtons = {}
+local selectedIndex = 1
+
+local function highlightButtons()
+
+    for i, btn in ipairs(categoryButtons) do
+
+        local goalColor
+
+        if i == selectedIndex then
+            goalColor = Color3.fromRGB(0, 150, 200)
+        else
+            goalColor = Color3.fromRGB(35, 35, 50)
+        end
+
+        TweenService:Create(
+            btn,
+            TweenInfo.new(0.15),
+            {
+                BackgroundColor3 = goalColor
+            }
+        ):Play()
+
+    end
+end
+
+for i, cat in ipairs(categories) do
+
+    local btn = Instance.new("TextButton")
+
+    btn.Name = "Cat_" .. cat.name
+    btn.LayoutOrder = i
+    btn.Size = UDim2.new(1, 0, 0, 44)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    btn.AutoButtonColor = false
+    btn.Text = cat.name
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.fromRGB(230, 230, 230)
+    btn.TextWrapped = true
+    btn.ZIndex = 2
+    btn.Parent = leftPanel
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 10)
+    btnCorner.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+
+        selectedIndex = i
+
+        highlightButtons()
+        renderCategory(i)
+
+    end)
+
+    categoryButtons[i] = btn
+end
+
+highlightButtons()
+renderCategory(1)
+
+------------------------------------------------------------
+-- Nút trái tim
+------------------------------------------------------------
+
+local HEART_SIZE = 48
+
+local heartButton = Instance.new("ImageButton")
+
+heartButton.Name = "HeartToggle"
+heartButton.Size = UDim2.new(0, HEART_SIZE, 0, HEART_SIZE)
+heartButton.Position = UDim2.new(0, 24, 0, 24)
+heartButton.Active = true
+heartButton.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+heartButton.Image = ""
+heartButton.Visible = false
+heartButton.Parent = screenGui
+
+local heartCorner = Instance.new("UICorner")
+heartCorner.CornerRadius = UDim.new(1, 0)
+heartCorner.Parent = heartButton
+
+local heartStroke = Instance.new("UIStroke")
+heartStroke.Thickness = 3
+heartStroke.Parent = heartButton
+
+local heartStrokeGradient = Instance.new("UIGradient")
+heartStrokeGradient.Color = strokeGradient.Color
+heartStrokeGradient.Parent = heartStroke
+
+local avatarImage = Instance.new("ImageLabel")
+
+avatarImage.Name = "AvatarImage"
+avatarImage.Size = UDim2.new(1, -8, 1, -8)
+avatarImage.Position = UDim2.new(0, 4, 0, 4)
+avatarImage.BackgroundTransparency = 1
+avatarImage.Image = ""
+avatarImage.Parent = heartButton
+
+local avatarCorner = Instance.new("UICorner")
+avatarCorner.CornerRadius = UDim.new(1, 0)
+avatarCorner.Parent = avatarImage
+
+local heartIconLabel = Instance.new("TextLabel")
+
+heartIconLabel.Text = "❤"
+heartIconLabel.Font = Enum.Font.GothamBold
+heartIconLabel.TextSize = 22
+heartIconLabel.TextColor3 = Color3.fromRGB(255, 60, 100)
+heartIconLabel.BackgroundTransparency = 1
+heartIconLabel.Size = UDim2.new(0, 26, 0, 26)
+heartIconLabel.Position = UDim2.new(1, -22, 1, -22)
+heartIconLabel.Parent = heartButton
+
+------------------------------------------------------------
+-- Kéo nút trái tim
+------------------------------------------------------------
+
+local dragging = false
+local dragStart
+local startPos
+local didDrag = false
+
+heartButton.InputBegan:Connect(function(input)
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        didDrag = false
+        dragStart = input.Position
+        startPos = heartButton.Position
+
+        input.Changed:Connect(function()
+
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+
+        end)
+
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+    if dragging
+        and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+
+        local delta = input.Position - dragStart
+
+        if delta.Magnitude > 3 then
+            didDrag = true
+        end
+
+        heartButton.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+
+    end
+end)
+
+------------------------------------------------------------
+-- Open / Close
+------------------------------------------------------------
+
+local isSmall = false
+
+local function openMenu()
+
+    heartButton.Visible = false
+    mainFrame.Visible = true
+
+    mainFrame.Size = UDim2.new(0, 0, 0, 0)
+    mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+    local targetSize = isSmall and SIZE_SMALL or SIZE_NORMAL
+    local targetPos = isSmall and POS_SMALL or POS_NORMAL
+
+    TweenService:Create(
+        mainFrame,
+        TweenInfo.new(
+            0.3,
+            Enum.EasingStyle.Back,
+            Enum.EasingDirection.Out
+        ),
+        {
+            Size = targetSize,
+            Position = targetPos
+        }
+    ):Play()
+end
+
+local function closeMenu()
+
+    local tween = TweenService:Create(
+        mainFrame,
+        TweenInfo.new(
+            0.25,
+            Enum.EasingStyle.Quad,
+            Enum.EasingDirection.In
+        ),
+        {
+            Size = UDim2.new(0, 0, 0, 0),
+            Position = UDim2.new(0.5, 0, 0.5, 0)
+        }
+    )
+
+    tween:Play()
+
+    tween.Completed:Connect(function()
+
+        mainFrame.Visible = false
+        heartButton.Visible = true
+
+        heartButton.Size = UDim2.new(0, 0, 0, 0)
+
+        TweenService:Create(
+            heartButton,
+            TweenInfo.new(
+                0.25,
+                Enum.EasingStyle.Back,
+                Enum.EasingDirection.Out
+            ),
+            {
+                Size = UDim2.new(0, HEART_SIZE, 0, HEART_SIZE)
+            }
+        ):Play()
+
+    end)
+end
+
+------------------------------------------------------------
+-- Resize
+------------------------------------------------------------
+
+local function toggleResize()
+
+    isSmall = not isSmall
+
+    local targetSize = isSmall and SIZE_SMALL or SIZE_NORMAL
+    local targetPos = isSmall and POS_SMALL or POS_NORMAL
+
+    TweenService:Create(
+        mainFrame,
+        TweenInfo.new(
+            0.28,
+            Enum.EasingStyle.Quad,
+            Enum.EasingDirection.Out
+        ),
+        {
+            Size = targetSize,
+            Position = targetPos
+        }
+    ):Play()
+
+    resizeButton.Text = isSmall and "⤢" or "⤡"
+end
+
+closeButton.MouseButton1Click:Connect(closeMenu)
+resizeButton.MouseButton1Click:Connect(toggleResize)
+
+heartButton.MouseButton1Click:Connect(function()
+
+    if not didDrag then
+        openMenu()
+    end
+
+end)
+
+------------------------------------------------------------
+-- Fix Lag
+------------------------------------------------------------
+
+local fixLagOn = false
+
+local originalLighting = {
+    GlobalShadows = Lighting.GlobalShadows,
+    FogEnd = Lighting.FogEnd,
+    Brightness = Lighting.Brightness,
+}
+
+local originalQuality = settings().Rendering.QualityLevel
+
+local function setWorkspaceEffects(enabled)
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+
+        if obj:IsA("ParticleEmitter")
+            or obj:IsA("Trail")
+            or obj:IsA("Beam")
+            or obj:IsA("Smoke")
+            or obj:IsA("Fire")
+            or obj:IsA("Sparkles") then
+
+            obj.Enabled = enabled
+
+        end
+    end
+end
+
+local function applyFixLag()
+
+    fixLagOn = true
+
+    Lighting.GlobalShadows = false
+    Lighting.FogEnd = 500
+    settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+
+    setWorkspaceEffects(false)
+
+    fixLagButton.BackgroundTransparency = 0.4
+    fixLagButton.BackgroundColor3 = Color3.fromRGB(0, 200, 140)
+end
+
+local function revertFixLag()
+
+    fixLagOn = false
+
+    Lighting.GlobalShadows = originalLighting.GlobalShadows
+    Lighting.FogEnd = originalLighting.FogEnd
+    Lighting.Brightness = originalLighting.Brightness
+    settings().Rendering.QualityLevel = originalQuality
+
+    setWorkspaceEffects(true)
+
+    fixLagButton.BackgroundTransparency = 0.9
+    fixLagButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+end
+
+fixLagButton.MouseButton1Click:Connect(function()
+
+    if fixLagOn then
+        revertFixLag()
+    else
+        applyFixLag()
+    end
+
+end)
+
+------------------------------------------------------------
+-- Object mới sinh ra khi Fix Lag bật
+------------------------------------------------------------
+
+workspace.DescendantAdded:Connect(function(obj)
+
+    if fixLagOn then
+
+        if obj:IsA("ParticleEmitter")
+            or obj:IsA("Trail")
+            or obj:IsA("Beam")
+            or obj:IsA("Smoke")
+            or obj:IsA("Fire")
+            or obj:IsA("Sparkles") then
+
+            obj.Enabled = false
+
+        end
+    end
+end)
+
+------------------------------------------------------------
+-- Gradient động
+------------------------------------------------------------
+
+task.spawn(function()
+
+    while screenGui.Parent do
+
+        for rot = 0, 359, 2 do
+
+            bgGradient.Rotation = rot
+            strokeGradient.Rotation = rot
+            heartStrokeGradient.Rotation = rot
+
+            task.wait(0.03)
+
+        end
+    end
+end)
+
+------------------------------------------------------------
+-- Giữ trạng thái Speed / Jump sau respawn
+------------------------------------------------------------
+
+player.CharacterAdded:Connect(function(character)
+
+    local humanoid = character:WaitForChild("Humanoid")
+
+    task.wait(0.1)
+
+    if subToggleStates["Tăng tốc"] then
+        humanoid.WalkSpeed = 32
+    else
+        humanoid.WalkSpeed = 16
+    end
+
+    humanoid.UseJumpPower = true
+
+    if subToggleStates["Nhảy cao"] then
+        humanoid.JumpPower = 80
+    else
+        humanoid.JumpPower = 50
+    end
+
+end)
